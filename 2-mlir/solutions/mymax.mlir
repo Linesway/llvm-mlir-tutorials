@@ -9,3 +9,10 @@ func.func @mymax(%a : i32, %b : i32) -> i32 {
 ^done(%r : i32):
   func.return %r : i32
 }
+
+func.func @main() -> i32 {
+  %three = arith.constant 3 : i32
+  %nine = arith.constant 9 : i32
+  %r = func.call @mymax(%three, %nine) : (i32, i32) -> i32
+  func.return %r : i32
+}

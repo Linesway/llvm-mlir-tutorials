@@ -14,3 +14,9 @@ func.func @myabs(%x : i32) -> i32 {
   }
   func.return %r : i32
 }
+
+func.func @main() -> i32 {
+  %input = arith.constant -7 : i32
+  %r = func.call @myabs(%input) : (i32) -> i32
+  func.return %r : i32
+}

@@ -174,8 +174,56 @@ let mul1 := add * 2
 mul1
 ```
 
-The remaining blocks of output show later passes rewriting the arithmetic. `InstCombinePass` is LLVM's peephole
-optimizer. It turns `x*x + x` into `x * (x + 1)` and the multiplication by 2 into a shift.
+The remaining blocks of output show later passes rewriting the arithmetic. The names are real: they are the C++ class
+names of the passes in LLVM's source. The script prints only the passes that changed the function, and many more ran
+without changing anything.
+
+```llvm
+--- after InstCombinePass ---
+define i32 @poly(i32 %x) {
+entry:
+  %x6 = add i32 %x, 1
+  %add = mul i32 %x, %x6
+  %mul1 = shl nsw i32 %add, 1
+  ret i32 %mul1
+}
+```
+
+`InstCombinePass` is LLVM's peephole optimizer, a large collection of small algebraic rewrites. Two fired here:
+`x*x + x` became `x * (x + 1)`, which saves an operation, and the multiplication by 2 became a shift left by one bit
+(`shl`). The first two lines lost their `nsw` flags because the pass does not try to prove that the new intermediate
+values cannot overflow, so it drops the promise.
+
+```llvm
+--- after ReassociatePass ---
+define i32 @poly(i32 %x) {
+entry:
+  %x6 = add i32 %x, 1
+  %add = mul i32 %x, 2
+  %mul1 = mul i32 %add, %x6
+  ret i32 %mul1
+}
+```
+
+`ReassociatePass` reorders chains of `+` and `*` into a standard order so that later passes can recognize matching
+expressions. It regrouped `(x * (x + 1)) * 2` as `(x * 2) * (x + 1)`. To treat the whole thing as one chain of
+multiplications it turned the shift back into a `mul`. The names are now misleading: `%add` holds a product. Names
+carry no meaning, and passes reuse them freely.
+
+```llvm
+--- after InstCombinePass ---
+define i32 @poly(i32 %x) {
+entry:
+  %x6 = add i32 %x, 1
+  %add = shl i32 %x, 1
+  %mul1 = mul i32 %add, %x6
+  ret i32 %mul1
+}
+```
+
+`InstCombinePass` runs a second time and turns the `mul` by 2 that Reassociate left behind into a shift again. Passes
+routinely leave work for each other like this, so LLVM's pipeline repeats the cheap cleanup passes many times. The
+order of the pipeline is fixed for each optimization level; it does not depend on the code being compiled.
 
 ## 3. Branches, blocks and phi
 

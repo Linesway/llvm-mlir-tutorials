@@ -1,5 +1,5 @@
 *.exe
 *.obj
 *.o
-__pycache__/
-04_loop_cf.mlir
+build/
+2-mlir/*.ll

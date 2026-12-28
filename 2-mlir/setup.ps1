@@ -4,30 +4,52 @@
 #
 # It looks for the conda environment named "mlir" that the tutorial's Setup
 # section creates. Set $env:MLIR_PREFIX first if yours is somewhere else.
+#
+# To use an MLIR that you built from source instead, set $env:MLIR_BUILD to
+# its build folder first, and run .\build.ps1 again to rebuild sat-opt with it.
 
-$candidates = @(
-    $env:MLIR_PREFIX,
-    "$env:APPDATA\mamba\envs\mlir",
-    "$env:USERPROFILE\micromamba\envs\mlir",
-    "$env:LOCALAPPDATA\mamba\envs\mlir",
-    "$env:USERPROFILE\miniforge3\envs\mlir",
-    "$env:USERPROFILE\miniconda3\envs\mlir"
-) | Where-Object { $_ }
+$MlirBin = $null
+$MlirCMake = $null      # the folder that holds the mlir and llvm CMake packages
+$MlirPrefixPath = $null # where CMake should look for zlib and the other libraries
 
-$MlirPrefix = $null
-foreach ($c in $candidates) {
-    if (Test-Path "$c\Library\bin\mlir-opt.exe") { $MlirPrefix = $c; break }
+if ($env:MLIR_BUILD) {
+    # A build of MLIR from source: the folder passed to CMake as -B.
+    if (-not (Test-Path "$env:MLIR_BUILD\bin\mlir-opt.exe")) {
+        Write-Host "`$env:MLIR_BUILD is set, but $env:MLIR_BUILD\bin\mlir-opt.exe does not exist." -ForegroundColor Red
+        return
+    }
+    $MlirBin = "$env:MLIR_BUILD\bin"
+    $MlirCMake = "$env:MLIR_BUILD\lib\cmake"
+} else {
+    $candidates = @(
+        $env:MLIR_PREFIX,
+        "$env:APPDATA\mamba\envs\mlir",
+        "$env:USERPROFILE\micromamba\envs\mlir",
+        "$env:LOCALAPPDATA\mamba\envs\mlir",
+        "$env:USERPROFILE\miniforge3\envs\mlir",
+        "$env:USERPROFILE\miniconda3\envs\mlir"
+    ) | Where-Object { $_ }
+
+    foreach ($c in $candidates) {
+        if (Test-Path "$c\Library\bin\mlir-opt.exe") {
+            $MlirBin = "$c\Library\bin"
+            $MlirCMake = "$c\Library\lib\cmake"
+            $MlirPrefixPath = "$c\Library"
+            break
+        }
+    }
+
+    if (-not $MlirBin) {
+        Write-Host "Could not find the 'mlir' environment. Create it with:" -ForegroundColor Red
+        Write-Host "    micromamba create -n mlir -c conda-forge mlir=21.1.8 zlib libxml2-devel"
+        Write-Host "or set `$env:MLIR_PREFIX to the environment's folder,"
+        Write-Host "or set `$env:MLIR_BUILD to the build folder of an MLIR built from source."
+        return
+    }
 }
 
-if (-not $MlirPrefix) {
-    Write-Host "Could not find the 'mlir' environment. Create it with:" -ForegroundColor Red
-    Write-Host "    micromamba create -n mlir -c conda-forge mlir=21.1.8"
-    Write-Host "or set `$env:MLIR_PREFIX to the environment's folder."
-    return
-}
-
-$MlirBin = "$MlirPrefix\Library\bin"
-if (($env:PATH -split ';') -notcontains $MlirBin) { $env:PATH = "$MlirBin;$env:PATH" }
+# Put the chosen tools first on the PATH.
+$env:PATH = "$MlirBin;" + (($env:PATH -split ';' | Where-Object { $_ -and $_ -ne $MlirBin }) -join ';')
 
 # Put sat-opt on the PATH too, once build.ps1 has made it (section 8 onward).
 $SatBin = "$PSScriptRoot\sat\build"

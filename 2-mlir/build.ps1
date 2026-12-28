@@ -10,7 +10,7 @@ param([switch]$Clean)
 
 $SetupQuiet = $true
 . "$PSScriptRoot\setup.ps1"
-if (-not $MlirPrefix) { exit 1 }
+if (-not $MlirBin) { exit 1 }
 
 # Load the Visual Studio compiler into this session.
 if (-not (Get-Command cl -ErrorAction SilentlyContinue)) {
@@ -27,13 +27,23 @@ $src = "$PSScriptRoot\sat"
 $build = "$src\build"
 if ($Clean -and (Test-Path $build)) { Remove-Item -Recurse -Force $build }
 
+# If the build folder was configured for a different MLIR, start over.
+$mlirDir = ("$MlirCMake\mlir" -replace '\\', '/')
+if (Test-Path "$build\CMakeCache.txt") {
+    $cached = (Select-String -Path "$build\CMakeCache.txt" -Pattern '^MLIR_DIR:\w+=(.*)$').Matches.Groups[1].Value
+    if (($cached -replace '\\', '/') -ne $mlirDir) {
+        Write-Host "The MLIR in use has changed. Rebuilding sat-opt from scratch."
+        Remove-Item -Recurse -Force $build
+    }
+}
+
 if (-not (Test-Path "$build\build.ninja")) {
     cmake -G Ninja -S $src -B $build `
         -DCMAKE_BUILD_TYPE=Release `
         -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl `
-        "-DCMAKE_PREFIX_PATH=$MlirPrefix\Library" `
-        "-DMLIR_DIR=$MlirPrefix\Library\lib\cmake\mlir" `
-        "-DLLVM_DIR=$MlirPrefix\Library\lib\cmake\llvm"
+        "-DCMAKE_PREFIX_PATH=$MlirPrefixPath" `
+        "-DMLIR_DIR=$MlirCMake\mlir" `
+        "-DLLVM_DIR=$MlirCMake\llvm"
     if ($LASTEXITCODE -ne 0) { throw "CMake configuration failed." }
 }
 

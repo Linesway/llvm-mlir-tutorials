@@ -59,6 +59,10 @@ window. You now have:
 | `mlir-run file.mlir` | A helper from `setup.ps1`: lower a file, run its `@main`, print the result. |
 | `mlir-to-ll file.mlir` | A helper from `setup.ps1`: lower a file all the way to LLVM IR. |
 
+If you have built MLIR from source, you can use that build instead of the conda one. Set `$env:MLIR_BUILD` to its
+build folder (the one that contains `bin\mlir-opt.exe`) before you run `setup.ps1`. For the output to match the text,
+build the `llvmorg-21.1.8` tag.
+
 Section 7 explains what the two helpers do. Section 8 adds one more command, `sat-opt`, which you build yourself.
 
 ## 1. Everything is an operation
